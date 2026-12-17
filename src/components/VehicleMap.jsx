@@ -39,7 +39,13 @@ export default function VehicleMap({ routes, startLocation, destinationLocation,
         lines.push(line); listeners.push(line.addListener("click", () => setSelectedRoute(index)));
         path.forEach((point) => bounds.extend(point));
       });
-      if (lines.length) map.fitBounds(bounds, { top: 100, left: window.innerWidth >= 768 ? 410 : 35, right: 35, bottom: window.innerWidth >= 768 ? 100 : 290 });
+      if (lines.length) {
+        // Keep the route clear of the sidebar (md+) or the top panel and bottom sheet (phones).
+        const wide = window.innerWidth >= 768;
+        map.fitBounds(bounds, wide
+          ? { top: 90, left: window.innerWidth >= 1024 ? 430 : 410, right: 40, bottom: 40 }
+          : { top: 230, left: 30, right: 30, bottom: Math.round(window.innerHeight * 0.5) });
+      }
     } catch { setError("A returned route has invalid geometry. Route summaries remain available."); }
     return () => { listeners.forEach((listener) => listener.remove()); lines.forEach((line) => line.setMap(null)); };
   }, [libraries, routes, selectedRoute, setSelectedRoute]);
