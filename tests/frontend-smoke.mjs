@@ -102,6 +102,7 @@ await page.route("**/*", async (interception) => {
     await pause(simulationDelay);
     if (failSimulation) return interception.fulfill({ status: 409, json: { message: "Not enough elapsed time for another chronological demo batch." } });
     data = { vehicle: guestVehicles.get(uid), simulation: true, cyclesCompleted: body.cycles, readingsGenerated: body.cycles * 9, results: [{ automaticSoH: aiFailure ? { error: "AI unavailable" } : {} }] };
+  } else if (url.pathname.endsWith("/ai/health")) { data = { status: "ok", cyclesRequired: 1 };
   } else if (url.pathname.endsWith("/vehicles")) {
     assert.deepEqual(Object.keys(body).sort(), ["batteryCapacityKWh", "batteryId", "vehicleName"]);
     added = { id: "created-vehicle", ...body }; data = { vehicle: added };
@@ -365,7 +366,8 @@ try {
     const controls = page.getByRole("region", { name: "Demo simulation" });
     assert.equal(await controls.getByRole("button").count(), 1);
     assert.equal(await page.getByRole("button", { name: "Simulate IoT Cycle", exact: true }).count(), 0);
-    await visible("Generates the 10-cycle history required by the current SoH model.");
+    await visible("Simulates 10 discharge cycles. The Ridge SoH model needs one completed cycle, so it predicts SoH after each one and the trend appears right away.");
+    assert(calls.some((c) => c.path.endsWith("/ai/health")));
     for (const width of [360, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       assert(await controls.evaluate((element) => element.scrollWidth <= element.clientWidth));
@@ -407,7 +409,7 @@ try {
     for (const title of ["Battery Temperature", "State of Charge", "State of Health", "Charging Status", "Energy Consumption", "Cycle Information", "Battery Warnings"]) await visible(title);
     await page.keyboard.press("Escape"); assert.equal(await page.getByRole("dialog").count(), 0); missingHealth = false;
   });
-  await check("Responsive two/three-card grids and technical details at 360/768/1024/1440", async () => {
+  await check("Responsive route cards (phone carousel, sidebar list) and technical details at 360/768/1024/1440", async () => {
     await mkdir("test-artifacts", { recursive: true });
     for (const count of [2, 3]) {
       returnedRoutes = count === 2 ? routes : [...routes, { ...routes[1], routeIndex: 2, batteryStressScore: 0.4, finalScore: 3.2 }];
@@ -420,19 +422,14 @@ try {
       const cards = await page.getByRole("article").all();
       const boxes = await Promise.all(cards.map((card) => card.boundingBox()));
       assert.equal(boxes.length, count);
-      if (width >= 768) { assert(Math.abs(boxes[0].y - boxes[1].y) < 2); assert(boxes[1].x >= boxes[0].x + boxes[0].width); }
-      else assert(boxes[1].y >= boxes[0].y + boxes[0].height);
-      if (count === 3 && width >= 1024) assert(Math.abs(boxes[0].y - boxes[2].y) < 2);
-      if (width >= 1024) {
-        assert(await page.getByRole("region", { name: "Route results" }).evaluate((panel) => { const body = panel.lastElementChild; return body.scrollHeight <= body.clientHeight + 1 && panel.getBoundingClientRect().top >= 192; }));
-      }
-      if (width >= 768) {
-        const panel = await page.getByRole("region", { name: "Route results" }).boundingBox();
-        const controls = await page.getByRole("button", { name: "Edit journey", exact: true }).boundingBox();
-        assert(panel.y > controls.y + controls.height);
-        const timeLabels = await Promise.all(cards.slice(0, 2).map((card) => card.getByText("Travel Time", { exact: true }).boundingBox()));
-        assert(Math.abs(timeLabels[0].y - timeLabels[1].y) < 2);
-      }
+      // Phones: a swipeable row of cards. md+: a vertical list in the left sidebar, clear of the map.
+      if (width >= 768) assert(boxes[1].y >= boxes[0].y + boxes[0].height);
+      else { assert(Math.abs(boxes[0].y - boxes[1].y) < 2); assert(boxes[1].x >= boxes[0].x + boxes[0].width); }
+      const panel = await page.getByRole("region", { name: "Route results" }).boundingBox();
+      const controls = await page.getByRole("button", { name: "Edit journey", exact: true }).boundingBox();
+      assert(panel.y > controls.y + controls.height);
+      assert(panel.y + panel.height <= 900);
+      if (width >= 768) assert(panel.x + panel.width <= 440);
       for (const card of cards) {
         const button = await card.getByRole("button", { name: /^(Select Route|Selected)$/ }).boundingBox(); assert(button.height >= 44);
         assert(await card.evaluate((element) => element.scrollWidth <= element.clientWidth));

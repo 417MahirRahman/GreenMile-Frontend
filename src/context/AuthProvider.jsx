@@ -32,7 +32,8 @@ export function AuthProvider({ children }) {
         let demo = null;
         if ((firebaseUser.isAnonymous || user.role === "GUEST") && !user.vehicles?.some((v) => v.batteryId)) {
           demo = await prepareDemoVehicle(options);
-          user = await getProfile(options);
+          // The response already is the profile's vehicle row: no second profile round trip.
+          if (demo) user = { ...user, vehicles: [...(user.vehicles || []).filter((v) => v.id !== demo.id), demo] };
         }
         if (controller.signal.aborted || work.current !== job || auth.currentUser?.uid !== uid) return null;
         const vehicles = user.vehicles || [];

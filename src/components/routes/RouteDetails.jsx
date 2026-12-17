@@ -1,5 +1,15 @@
+import { useEffect, useRef } from "react";
 import { number, formatDuration, formatChargeShortfall } from "../../utils/routeFormatting";
 export default function RouteDetails({ route, battery, scoring, recommendationMessage }) {
+  const element = useRef(null);
+  // Bring newly opened details into view inside the scrolling results panel.
+  useEffect(() => {
+    const node = element.current;
+    const box = node?.closest("[data-route-scroll]");
+    if (!box) return;
+    const top = node.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 12;
+    box.scrollTo?.({ top, behavior: "smooth" });
+  }, [route.routeIndex]);
   const metrics = [
     ...(formatChargeShortfall(route.projectedArrivalSoc) ? [["Estimated Charge Shortfall", formatChargeShortfall(route.projectedArrivalSoc)]] : []),
     ["Static duration", formatDuration(route.staticDurationSeconds)],
@@ -16,5 +26,5 @@ export default function RouteDetails({ route, battery, scoring, recommendationMe
     ["Health-adjusted energy", number(battery?.effectiveBatteryWh, 1, " Wh")], ["Available battery energy", number(battery?.availableBatteryWh, 1, " Wh")], ["Minimum reserve", number(battery?.minimumReserveSoc, 1, "%")],
     ["Time / energy / battery weights", [scoring?.timeWeight, scoring?.energyWeight, scoring?.batteryWeight].map((v) => number(v, 3)).join(" / ")],
   ];
-  return <section className="mt-4 rounded-xl border border-slate-200 bg-white p-3"><h3 className="font-bold">Route {route.routeIndex + 1} · technical details</h3>{recommendationMessage && <p className="mt-2 text-xs leading-5 text-slate-600">{recommendationMessage}</p>}<dl className="mt-3 grid gap-x-6 divide-y divide-slate-100 md:grid-cols-2">{metrics.map(([label, value]) => <div key={label} className="flex min-w-0 flex-wrap justify-between gap-2 py-2 text-xs"><dt className="text-slate-500">{label}</dt><dd className="break-words font-semibold">{value}</dd></div>)}</dl><p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">{scoring?.note || "Prototype energy estimates and battery stress proxies are not directly measured degradation."}</p></section>;
+  return <section ref={element} className="mt-4 rounded-xl border border-slate-200 bg-white p-3"><h3 className="font-bold">Route {route.routeIndex + 1} · technical details</h3>{recommendationMessage && <p className="mt-2 text-xs leading-5 text-slate-600">{recommendationMessage}</p>}<dl className="mt-3 grid gap-x-6 divide-y divide-slate-100">{metrics.map(([label, value]) => <div key={label} className="flex min-w-0 flex-wrap justify-between gap-2 py-2 text-xs"><dt className="text-slate-500">{label}</dt><dd className="break-words font-semibold">{value}</dd></div>)}</dl><p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">{scoring?.note || "Prototype energy estimates and battery stress proxies are not directly measured degradation."}</p></section>;
 }

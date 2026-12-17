@@ -2,15 +2,15 @@ import { number, formatDistance, formatDuration, formatArrivalCharge } from "../
 
 export default function RouteCard({ route, selected, selectable, batteryEmpty, recommended, recommendation, comparing, comparisonBadges = [], batteryImpact, reason, onSelect, onDetails, detailsOpen }) {
   const safety = !selectable ? "Not Reachable With Current Charge" : recommended ? recommendation.state : route.reserveSafe ? "Battery Safe" : "Low Battery Reserve";
-  return <article onClick={selectable ? onSelect : undefined} aria-label={`Route ${route.routeIndex + 1}`} className={`flex w-full min-w-0 flex-col rounded-xl border-2 p-3 text-left transition ${!selectable ? "border-red-200 bg-red-50/60" : selected ? "cursor-pointer border-emerald-600 bg-emerald-50" : "cursor-pointer border-slate-100 bg-white hover:border-emerald-200"}`}>
+  return <article onClick={selectable ? onSelect : undefined} aria-label={`Route ${route.routeIndex + 1}`} className={`flex min-w-0 flex-col rounded-xl ${comparing ? "w-[85%] max-w-[330px] shrink-0 snap-center md:w-full md:max-w-none" : "w-full"} border-2 p-3 text-left transition ${!selectable ? "border-red-200 bg-red-50/60" : selected ? "cursor-pointer border-emerald-600 bg-emerald-50" : "cursor-pointer border-slate-100 bg-white hover:border-emerald-200"}`}>
     <h3 className="text-sm font-bold">Route {route.routeIndex + 1}</h3>
-    <div className={`mt-2 flex flex-wrap content-start gap-1 ${comparing ? "md:min-h-14" : ""}`}>
+    <div className="mt-2 flex flex-wrap content-start gap-1 empty:hidden">
       {recommended && <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${selectable ? recommendation.badgeClass : "bg-red-100 text-red-800"}`}>{selectable ? recommendation.title : "Not Reachable With Current Charge"}</span>}
       {comparisonBadges.map((badge) => <span key={badge} className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-700">{badge}</span>)}
     </div>
     <div className="mt-3 grid grid-cols-2 gap-2">
-      <div><p className="text-[11px] text-slate-500">Travel Time</p><p className="text-xl font-bold">{formatDuration(route.durationSeconds)}</p></div>
-      <div><p className="text-[11px] text-slate-500">Distance</p><p className="text-xl font-bold">{formatDistance(route.distanceMeters)}</p></div>
+      <div><p className="text-[11px] text-slate-500">Travel Time</p><p className="text-lg font-bold sm:text-xl">{formatDuration(route.durationSeconds)}</p></div>
+      <div><p className="text-[11px] text-slate-500">Distance</p><p className="text-lg font-bold sm:text-xl">{formatDistance(route.distanceMeters)}</p></div>
     </div>
     <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
       <div><p className="text-[11px] text-slate-500">Battery Use</p><p className="font-semibold">{number(route.estimatedEnergyWh, 0, " Wh")}</p></div>
