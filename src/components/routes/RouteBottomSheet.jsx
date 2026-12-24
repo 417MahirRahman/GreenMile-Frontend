@@ -5,7 +5,7 @@ import { isRouteSelectable } from "../../utils/routeFormatting";
 
 const recommendationStates = {
   BATTERY_SAFE: { title: "GreenMile Recommended", state: "Battery Safe", reason: "Recommended because it gives the best overall balance of travel time, battery use, and battery safety.", badgeClass: "bg-emerald-700 text-white" },
-  LOW_RESERVE: { title: "Best Available Route", state: "Low Battery Reserve", reason: "No route keeps the preferred battery reserve. This is the best available option.", badgeClass: "bg-amber-100 text-amber-950" },
+  LOW_RESERVE: { title: "Best Available Route", state: "Low Battery Reserve", reason: "No route keeps the preferred battery reserve. This one keeps the most charge at arrival.", badgeClass: "bg-amber-100 text-amber-950" },
   NO_FEASIBLE_ROUTE: { title: "Not Reachable With Current Charge", state: "Not Reachable With Current Charge", reason: "This route cannot be completed with the current battery charge.", badgeClass: "bg-red-100 text-red-800" },
 };
 const comparisons = [
@@ -56,6 +56,7 @@ export default function RouteBottomSheet({ search, hiddenOnMobile = false }) {
     </div>
     <div data-route-scroll className="min-h-0 overflow-y-auto overscroll-contain p-3">
       {allInformational && <div role="alert" className="mb-3 rounded-xl bg-red-100 p-3 text-xs leading-5 text-red-900"><p className="font-bold">{search.batteryEmpty ? "Battery Empty — Charge Before Driving" : "Trip Not Possible With Current Charge"}</p><p>{search.batteryEmpty ? "Your current battery charge is too low to start this trip. Please charge your EV before driving." : "None of these routes can be completed with the current charge. Charge your EV before driving."}</p><p className="mt-1 font-semibold">Routes are shown for information only.</p></div>}
+      {search.routeBatteryInfo?.sohWarning && <p role="status" className="mb-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">{search.routeBatteryInfo.sohWarning}</p>}
       {!multiple && <p className="mb-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">Only one route was returned for this journey. GreenMile evaluated it using your current battery condition.</p>}
       {/* Phones: swipe between cards (map stays visible). md+: a vertical list in the sidebar. */}
       <div className={`flex gap-3 md:flex-col ${multiple ? "-mx-3 snap-x snap-mandatory overflow-x-auto px-3 pb-1 md:mx-0 md:snap-none md:overflow-visible md:px-0 md:pb-0" : ""}`}>{search.routes.map((item, index) => {

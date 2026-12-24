@@ -74,6 +74,7 @@ let recommendationLevel = "BATTERY_SAFE";
 let currentSocOverride = null;
 let healthOverride = null;
 let routingSoc = 80;
+let sohWarning = null;
 let returnedRecommendedIndex = 0;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 await page.route("**/*", async (interception) => {
@@ -108,7 +109,7 @@ await page.route("**/*", async (interception) => {
     added = { id: "created-vehicle", ...body }; data = { vehicle: added };
   } else if (url.pathname.endsWith("/routes")) {
     assert.deepEqual(Object.keys(body).sort(), ["batteryId", "destination", "origin"]);
-    data = { routes: returnedRoutes, recommendedRouteIndex: returnedRecommendedIndex, battery: { batteryId: body.batteryId, soc: routingSoc, sohPercent: 95, minimumReserveSoc: 20 }, recommendationLevel, recommendationMessage: "Backend recommendation message preserved.", scoring: { note: "Mock prototype calibration note" } };
+    data = { routes: returnedRoutes, recommendedRouteIndex: returnedRecommendedIndex, battery: { batteryId: body.batteryId, soc: routingSoc, sohPercent: 95, minimumReserveSoc: 20, sohWarning }, recommendationLevel, recommendationMessage: "Backend recommendation message preserved.", scoring: { note: "Mock prototype calibration note" } };
     await pause(routeDelay);
   } else if (url.pathname.endsWith("/battery/latest")) {
     if (failBattery) return interception.fulfill({ status: 404, json: { message: "No battery readings yet." } });
@@ -157,11 +158,13 @@ try {
       ["LOW_RESERVE", "Best Available Route", "Low Battery Reserve"],
       ["NO_FEASIBLE_ROUTE", "Not Reachable With Current Charge", "Not Reachable With Current Charge"],
     ]) {
+      sohWarning = level === "LOW_RESERVE" ? "Battery health is not known yet. 80% is assumed for this route." : null;
       recommendationLevel = level;
       returnedRoutes = [{ ...routes[0], reserveSafe: level === "BATTERY_SAFE", feasible: level !== "NO_FEASIBLE_ROUTE" }];
       await search(); await visible("GreenMile Route Evaluation"); await visible(title);
       assert(await page.getByRole("article").getByText(state, { exact: false }).count());
       await visible("Only one route was returned for this journey. GreenMile evaluated it using your current battery condition.");
+      assert.equal(await page.getByText("Battery health is not known yet. 80% is assumed for this route.", { exact: true }).count(), sohWarning ? 1 : 0);
       assert.equal(await page.getByRole("article").count(), 1);
       for (const badge of ["Fastest", "Lowest Energy", "Most Battery-Friendly", "Highest Charge Left"]) assert.equal(await page.getByText(badge, { exact: true }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Selected", exact: true }).count(), level === "NO_FEASIBLE_ROUTE" ? 0 : 1);
