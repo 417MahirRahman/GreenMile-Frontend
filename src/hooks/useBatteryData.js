@@ -22,7 +22,8 @@ export function useBatteryData(batteryId) {
         if (reading.status === "rejected") throw reading.reason;
         if (energy.status === "rejected") throw energy.reason;
         const battery = reading.value;
-        const percent = health.value?.sohPercent;
+        // Null when the estimate is flagged as outside the training range.
+        const percent = health.value?.displaySoHPercent;
         setSnapshot({ ...empty, batteryId, battery, totalEnergy: energy.value?.totalEnergyWh ?? null,
           soh: percent != null && Number.isFinite(Number(percent)) ? Number(percent) : null,
           sohError: health.status === "rejected" && health.reason.status !== 404 ? health.reason.message : "", updatedAt: Date.now(),

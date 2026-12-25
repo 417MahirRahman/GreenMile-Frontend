@@ -75,6 +75,7 @@ let currentSocOverride = null;
 let healthOverride = null;
 let routingSoc = 80;
 let sohWarning = null;
+let invalidHealth = false;
 let temperatureWarning = null;
 let returnedRecommendedIndex = 0;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -120,7 +121,8 @@ await page.route("**/*", async (interception) => {
   else if (url.pathname.endsWith("/ai/soh/latest")) {
     await pause(auxiliaryDelay);
     if (missingHealth) return interception.fulfill({ status: 404, json: { message: "No prediction" } });
-    data = { sohPercent: healthOverride ?? 95 };
+    const percent = healthOverride ?? 95;
+    data = { sohPercent: percent, valid: !invalidHealth, displaySoHPercent: invalidHealth ? null : percent };
   } else throw new Error(`Unexpected test endpoint: ${url.pathname}`);
   try { await interception.fulfill({ json: { success: true, data } }); } catch { /* Cancelled requests are expected. */ }
 });
@@ -159,15 +161,15 @@ try {
       ["LOW_RESERVE", "Best Available Route", "Low Battery Reserve"],
       ["NO_FEASIBLE_ROUTE", "Not Reachable With Current Charge", "Not Reachable With Current Charge"],
     ]) {
-      sohWarning = level === "LOW_RESERVE" ? "Battery health is not known yet. 80% is assumed for this route." : null;
-      temperatureWarning = level === "LOW_RESERVE" ? "No recent battery temperature. 35 °C is assumed for the battery-stress score." : null;
+      sohWarning = level === "LOW_RESERVE" ? "Mock battery health warning." : null;
+      temperatureWarning = level === "LOW_RESERVE" ? "There is no recent battery temperature, so battery heat is not included in the battery-stress score." : null;
       recommendationLevel = level;
       returnedRoutes = [{ ...routes[0], reserveSafe: level === "BATTERY_SAFE", feasible: level !== "NO_FEASIBLE_ROUTE" }];
       await search(); await visible("GreenMile Route Evaluation"); await visible(title);
       assert(await page.getByRole("article").getByText(state, { exact: false }).count());
       await visible("Only one route was returned for this journey. GreenMile evaluated it using your current battery condition.");
-      assert.equal(await page.getByText("Battery health is not known yet. 80% is assumed for this route.", { exact: true }).count(), sohWarning ? 1 : 0);
-      assert.equal(await page.getByText("No recent battery temperature. 35 °C is assumed for the battery-stress score.", { exact: true }).count(), temperatureWarning ? 1 : 0);
+      assert.equal(await page.getByText("Mock battery health warning.", { exact: true }).count(), sohWarning ? 1 : 0);
+      assert.equal(await page.getByText("There is no recent battery temperature, so battery heat is not included in the battery-stress score.", { exact: true }).count(), temperatureWarning ? 1 : 0);
       assert.equal(await page.getByRole("article").count(), 1);
       for (const badge of ["Fastest", "Lowest Energy", "Most Battery-Friendly", "Highest Charge Left"]) assert.equal(await page.getByText(badge, { exact: true }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Selected", exact: true }).count(), level === "NO_FEASIBLE_ROUTE" ? 0 : 1);
@@ -184,6 +186,23 @@ try {
     await visible("Route Score"); await visible("Battery Impact (raw battery stress score)"); await visible("Average current of the route (estimated)"); await visible("0.18C"); await visible("35.0 °C / × 1.50"); await visible("Static duration"); await visible("Backend recommendation message preserved.");
     await page.getByRole("button", { name: "Hide Details", exact: true }).click();
     assert.equal(await page.getByText("Route Score", { exact: true }).count(), 0);
+  });
+  await check("Unknown battery health shows time and energy only, with no recommendation or safety claim", async () => {
+    const unknown = { projectedArrivalSoc: null, batteryStressScore: null, finalScore: null, feasible: null, reserveSafe: null, averageCRate: null, recommended: false };
+    returnedRoutes = routes.map((route) => ({ ...route, ...unknown }));
+    recommendationLevel = "HEALTH_UNKNOWN"; returnedRecommendedIndex = null;
+    sohWarning = "Mock: one complete discharge cycle is needed."; temperatureWarning = null;
+    await search(); await visible("Compare GreenMile Routes"); await visible(sohWarning);
+    const cards = page.getByRole("article");
+    assert.equal(await cards.count(), 2);
+    for (const text of ["GreenMile Recommended", "Best Available Route", "Best Available Option", "Most Battery-Friendly", "Highest Charge Left"]) assert.equal(await page.getByText(text, { exact: true }).count(), 0, text);
+    assert.equal(await cards.getByText(/Battery Safe$|Low Battery Reserve|Not Reachable|Possible/).count(), 0);
+    assert.equal(await cards.getByText("Not available until SoH is estimated", { exact: true }).count(), 4);
+    assert.equal(await cards.getByText("Fastest", { exact: true }).count(), 1);
+    assert.equal(await cards.getByText("Lowest Energy", { exact: true }).count(), 1);
+    await cards.nth(1).getByRole("button", { name: "Select Route", exact: true }).click();
+    await cards.nth(1).getByRole("button", { name: "Selected", exact: true }).waitFor();
+    returnedRoutes = routes; recommendationLevel = "BATTERY_SAFE"; returnedRecommendedIndex = 0; sohWarning = null;
   });
   await check("Comparison badges are presentation-only; card and button selection still work", async () => {
     recommendationLevel = "BATTERY_SAFE";
@@ -411,9 +430,16 @@ try {
   await check("Seven battery concepts, missing SoH and accessible dialog", async () => {
     missingHealth = true;
     await page.getByRole("button", { name: "Battery details", exact: true }).filter({ visible: true }).click();
-    await page.getByRole("button", { name: "Refresh", exact: true }).click(); await visible("AI prediction is not available yet.");
+    await page.getByRole("button", { name: "Refresh", exact: true }).click(); await visible("Estimated after one complete discharge cycle."); await visible("Relative to the rated capacity until SoH is available.");
     for (const title of ["Battery Temperature", "State of Charge", "State of Health", "Charging Status", "Energy Consumption", "Cycle Information", "Battery Warnings"]) await visible(title);
     await page.keyboard.press("Escape"); assert.equal(await page.getByRole("dialog").count(), 0); missingHealth = false;
+  });
+  await check("An out-of-range SoH estimate is not shown as the battery health", async () => {
+    invalidHealth = true;
+    await page.getByRole("button", { name: "Battery details", exact: true }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Refresh", exact: true }).click(); await visible("Estimated after one complete discharge cycle.");
+    assert.equal(await page.getByRole("dialog").getByText("95.0%", { exact: true }).count(), 0);
+    await page.keyboard.press("Escape"); invalidHealth = false;
   });
   await check("Responsive route cards (phone carousel, sidebar list) and technical details at 360/768/1024/1440", async () => {
     await mkdir("test-artifacts", { recursive: true });

@@ -19,7 +19,7 @@ export default function RouteDetails({ route, battery, scoring, recommendationMe
     ["Normal / slow / jam ratios", [route.normalTrafficRatio, route.slowTrafficRatio, route.trafficJamRatio].map((v) => number(v, 3)).join(" / ")],
     ["Traffic stress", number(route.trafficStressScore, 4)], ["Projected SoC drop", number(route.projectedSocDrop, 2, "%")],
     ["Reserve penalty", number(route.reservePenalty, 4)], ["Depletion ratio", number(route.depletionRatio, 4)], ["Health-adjusted load", number(route.healthAdjustedLoad, 4)],
-    ["Average current of the route (estimated)", number(route.averageCRate, 2, "C")], ["Battery temperature / heat multiplier", `${number(battery?.temperatureC, 1, " °C")} / × ${number(battery?.temperatureStressFactor, 2)}`],
+    ["Average current of the route (estimated)", number(route.averageCRate, 2, "C")], ["Battery temperature / heat multiplier", battery?.temperatureC == null ? "Not included (no recent reading)" : `${number(battery.temperatureC, 1, " °C")} / × ${number(battery.temperatureStressFactor, 2)}`],
     ["Battery Impact (raw battery stress score)", number(route.batteryStressScore, 4)], ["Time score", number(route.timeScore, 4)], ["Energy score", number(route.energyScore, 4)], ["Route Score", number(route.finalScore, 4)],
     ["Google route labels", route.routeLabels?.join(", ") || "—"],
     ["Routing SoC / SoH", `${number(battery?.soc, 1, "%")} / ${number(battery?.sohPercent, 1, "%")}`],

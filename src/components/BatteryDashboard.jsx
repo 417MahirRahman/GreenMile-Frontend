@@ -10,8 +10,8 @@ export default function BatteryDashboard({ data }) {
     {error && <p role="alert" className="my-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3">
       <Card title="Battery Temperature" value={number(battery?.temperature, 1, "°C")} />
-      <Card title="State of Charge" value={number(battery?.soc, 1, "%")} />
-      <Card title="State of Health" value={number(soh, 1, "%")} detail={sohError || (soh == null ? "AI prediction is not available yet." : "Latest AI estimate")} />
+      <Card title="State of Charge" value={number(battery?.soc, 1, "%")} detail={battery && soh == null ? "Relative to the rated capacity until SoH is available." : undefined} />
+      <Card title="State of Health" value={number(soh, 1, "%")} detail={sohError || (soh == null ? "Estimated after one complete discharge cycle." : "Latest AI estimate")} />
       <Card title="Charging Status" value={battery?.chargingStatus || "—"} />
       <Card wide title="Energy Consumption" value={number(totalEnergy, 2, " Wh")} detail={`Power: ${number(battery?.power, 2, " W")} · latest interval: ${number(battery?.energyWh, 3, " Wh")}`} />
       <Card wide title="Cycle Information" value={`${number(cycles?.equivalentFullCycles ?? battery?.cycleCount, 3)} EFC`} detail={`Completed AI cycles: ${number(cycles?.completedDischargeCycles, 0)} · discharged: ${number(cycles?.totalDischargedCapacityMah, 2, " mAh")} · rated: ${number(cycles?.ratedCapacityMah, 0, " mAh")}`} />
