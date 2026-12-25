@@ -72,6 +72,8 @@ routes.forEach((route, index) => { route.batteryStressScore = 0.2 + index * 0.1;
 let returnedRoutes = routes;
 let recommendationLevel = "BATTERY_SAFE";
 let currentSocOverride = null;
+let readingAgeSeconds = 20;
+let batteryCurrent = -2;
 let healthOverride = null;
 let routingSoc = 80;
 let sohWarning = null;
@@ -115,7 +117,7 @@ await page.route("**/*", async (interception) => {
     await pause(routeDelay);
   } else if (url.pathname.endsWith("/battery/latest")) {
     if (failBattery) return interception.fulfill({ status: 404, json: { message: "No battery readings yet." } });
-    data = { batteryId: url.searchParams.get("batteryId"), soc: currentSocOverride ?? (url.searchParams.get("batteryId") === "test-battery-b" ? 60 : 80), temperature: 29, current: -2, power: 8, energyWh: 0.2, chargingStatus: "Discharging", cycleInformation: { equivalentFullCycles: 1.2, completedDischargeCycles: 2, totalDischargedCapacityMah: 2400, ratedCapacityMah: 2000 } };
+    data = { batteryId: url.searchParams.get("batteryId"), soc: currentSocOverride ?? (url.searchParams.get("batteryId") === "test-battery-b" ? 60 : 80), temperature: 29, voltage: 4.104, current: batteryCurrent, timestamp: new Date(Date.now() - readingAgeSeconds * 1000).toISOString(), power: 8, energyWh: 0.2, chargingStatus: "Discharging", cycleInformation: { equivalentFullCycles: 1.2, completedDischargeCycles: 2, totalDischargedCapacityMah: 2400, ratedCapacityMah: 2000 } };
     if (data.batteryId === "test-battery-a") await pause(batteryDelay);
   } else if (url.pathname.endsWith("/battery/energy-total")) { await pause(auxiliaryDelay); data = { totalEnergyWh: 16 }; }
   else if (url.pathname.endsWith("/ai/soh/latest")) {
@@ -433,6 +435,21 @@ try {
     await page.getByRole("button", { name: "Refresh", exact: true }).click(); await visible("Estimated after one complete discharge cycle."); await visible("Relative to the rated capacity until SoH is available.");
     for (const title of ["Battery Temperature", "State of Charge", "State of Health", "Charging Status", "Energy Consumption", "Cycle Information", "Battery Warnings"]) await visible(title);
     await page.keyboard.press("Escape"); assert.equal(await page.getByRole("dialog").count(), 0); missingHealth = false;
+  });
+  await check("Battery details show voltage, current and the time of the reading, and say when it is old", async () => {
+    const dialog = page.getByRole("dialog");
+    await page.getByRole("button", { name: "Battery details", exact: true }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await visible("Battery Voltage"); await visible("4.104 V"); await visible("Battery Current"); await visible("-2.000 A");
+    await dialog.getByText(/^Last reading: .*\(less than a minute ago\)$/).waitFor();
+    assert.equal(await dialog.getByText(/No new reading/).count(), 0);
+    readingAgeSeconds = 15 * 60; batteryCurrent = -0.0001;
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await dialog.getByText(/^Last reading: .*\(15 minutes ago\)$/).waitFor();
+    await dialog.getByText("No new reading in the last 2 minutes. These are the last values received.", { exact: true }).waitFor();
+    await visible("0.000 A"); // an idle sensor must not read "-0.000 A"
+    readingAgeSeconds = 20; batteryCurrent = -2;
+    await page.keyboard.press("Escape");
   });
   await check("An out-of-range SoH estimate is not shown as the battery health", async () => {
     invalidHealth = true;

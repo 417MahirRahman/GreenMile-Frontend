@@ -1,5 +1,5 @@
 export function number(value, digits = 1, suffix = "") {
-  return value != null && Number.isFinite(Number(value)) ? `${Number(value).toFixed(digits)}${suffix}` : "—";
+  return value != null && Number.isFinite(Number(value)) ? `${Number(value).toFixed(digits).replace(/^-(0(\.0+)?)$/, "$1")}${suffix}` : "—";
 }
 export function formatDistance(meters) { return number(meters == null ? null : meters / 1000, 1, " km"); }
 export function isBatteryEmpty(soc) {
@@ -16,6 +16,12 @@ export function formatArrivalCharge(value) {
 }
 export function formatChargeShortfall(value) {
   return value != null && Number.isFinite(Number(value)) && Number(value) < 0 ? number(Math.abs(Number(value)), 1, "%") : null;
+}
+export function formatReadingAge(milliseconds) {
+  const minutes = Math.floor(milliseconds / 60000);
+  if (minutes < 1) return "less than a minute ago";
+  const [count, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [Math.floor(minutes / 60), "hour"] : [Math.floor(minutes / 1440), "day"];
+  return `${count} ${unit}${count === 1 ? "" : "s"} ago`;
 }
 export function formatDuration(seconds) {
   if (seconds == null || !Number.isFinite(Number(seconds))) return "—";
