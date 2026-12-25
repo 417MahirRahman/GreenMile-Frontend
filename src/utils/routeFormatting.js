@@ -5,6 +5,8 @@ export function formatDistance(meters) { return number(meters == null ? null : m
 export function isBatteryEmpty(soc) {
   return soc != null && String(soc).trim() !== "" && Number.isFinite(Number(soc)) && Number(soc) <= 0;
 }
+export const HEALTH_UNKNOWN = "HEALTH_UNKNOWN";
+export const NO_SOH_TEXT = "Not available until SoH is estimated";
 export function isRouteSelectable(route, soc) {
   return Boolean(route) && !isBatteryEmpty(soc) && route.feasible !== false && !(route.projectedArrivalSoc != null && Number(route.projectedArrivalSoc) < 0);
 }
