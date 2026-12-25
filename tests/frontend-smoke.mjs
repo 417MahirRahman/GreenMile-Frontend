@@ -68,13 +68,14 @@ let failProfile = false;
 const calls = [];
 const profile = (uid) => ({ id: uid, role: profileRole ?? (uid.startsWith("guest") ? "GUEST" : "USER"), vehicles: uid.startsWith("guest") ? (guestVehicles.has(uid) ? [guestVehicles.get(uid)] : []) : uid === "new-account" ? (added ? [added] : []) : [...vehicles, ...(added ? [added] : [])] });
 const routes = [0, 1].map((index) => ({ routeIndex: index, distanceMeters: 8000 + index * 1500, durationSeconds: 1200 + index * 120, estimatedEnergyWh: 900 + index * 100, projectedArrivalSoc: 75 - index, feasible: true, reserveSafe: index === 0, recommended: index === 0, encodedPolyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@", averageSpeedKmh: 24, finalScore: 1.2 + index, normalTrafficRatio: 0.8, slowTrafficRatio: 0.1, trafficJamRatio: 0.1 }));
-routes.forEach((route, index) => { route.batteryStressScore = 0.2 + index * 0.1; });
+routes.forEach((route, index) => { route.batteryStressScore = 0.2 + index * 0.1; route.averageCRate = 0.1754; });
 let returnedRoutes = routes;
 let recommendationLevel = "BATTERY_SAFE";
 let currentSocOverride = null;
 let healthOverride = null;
 let routingSoc = 80;
 let sohWarning = null;
+let temperatureWarning = null;
 let returnedRecommendedIndex = 0;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 await page.route("**/*", async (interception) => {
@@ -109,7 +110,7 @@ await page.route("**/*", async (interception) => {
     added = { id: "created-vehicle", ...body }; data = { vehicle: added };
   } else if (url.pathname.endsWith("/routes")) {
     assert.deepEqual(Object.keys(body).sort(), ["batteryId", "destination", "origin"]);
-    data = { routes: returnedRoutes, recommendedRouteIndex: returnedRecommendedIndex, battery: { batteryId: body.batteryId, soc: routingSoc, sohPercent: 95, minimumReserveSoc: 20, sohWarning }, recommendationLevel, recommendationMessage: "Backend recommendation message preserved.", scoring: { note: "Mock prototype calibration note" } };
+    data = { routes: returnedRoutes, recommendedRouteIndex: returnedRecommendedIndex, battery: { batteryId: body.batteryId, soc: routingSoc, sohPercent: 95, minimumReserveSoc: 20, sohWarning, temperatureC: 35, temperatureStressFactor: 1.5, temperatureWarning }, recommendationLevel, recommendationMessage: "Backend recommendation message preserved.", scoring: { note: "Mock prototype calibration note" } };
     await pause(routeDelay);
   } else if (url.pathname.endsWith("/battery/latest")) {
     if (failBattery) return interception.fulfill({ status: 404, json: { message: "No battery readings yet." } });
@@ -159,12 +160,14 @@ try {
       ["NO_FEASIBLE_ROUTE", "Not Reachable With Current Charge", "Not Reachable With Current Charge"],
     ]) {
       sohWarning = level === "LOW_RESERVE" ? "Battery health is not known yet. 80% is assumed for this route." : null;
+      temperatureWarning = level === "LOW_RESERVE" ? "No recent battery temperature. 35 °C is assumed for the battery-stress score." : null;
       recommendationLevel = level;
       returnedRoutes = [{ ...routes[0], reserveSafe: level === "BATTERY_SAFE", feasible: level !== "NO_FEASIBLE_ROUTE" }];
       await search(); await visible("GreenMile Route Evaluation"); await visible(title);
       assert(await page.getByRole("article").getByText(state, { exact: false }).count());
       await visible("Only one route was returned for this journey. GreenMile evaluated it using your current battery condition.");
       assert.equal(await page.getByText("Battery health is not known yet. 80% is assumed for this route.", { exact: true }).count(), sohWarning ? 1 : 0);
+      assert.equal(await page.getByText("No recent battery temperature. 35 °C is assumed for the battery-stress score.", { exact: true }).count(), temperatureWarning ? 1 : 0);
       assert.equal(await page.getByRole("article").count(), 1);
       for (const badge of ["Fastest", "Lowest Energy", "Most Battery-Friendly", "Highest Charge Left"]) assert.equal(await page.getByText(badge, { exact: true }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Selected", exact: true }).count(), level === "NO_FEASIBLE_ROUTE" ? 0 : 1);
@@ -178,7 +181,7 @@ try {
       if (level !== "BATTERY_SAFE") assert.equal(await page.getByText("GreenMile Recommended", { exact: true }).count(), 0);
     }
     await page.getByRole("article", { name: "Route 1", exact: true }).getByRole("button", { name: "View Details", exact: true }).click();
-    await visible("Route Score"); await visible("Battery Impact (raw battery stress score)"); await visible("Static duration"); await visible("Backend recommendation message preserved.");
+    await visible("Route Score"); await visible("Battery Impact (raw battery stress score)"); await visible("Average current of the route (estimated)"); await visible("0.18C"); await visible("35.0 °C / × 1.50"); await visible("Static duration"); await visible("Backend recommendation message preserved.");
     await page.getByRole("button", { name: "Hide Details", exact: true }).click();
     assert.equal(await page.getByText("Route Score", { exact: true }).count(), 0);
   });
