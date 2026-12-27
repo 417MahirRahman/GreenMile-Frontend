@@ -30,15 +30,12 @@ Normal vehicle setup requires an owned battery device identifier and nominal veh
 
 ## Safe browser tests
 
-`tests/frontend-smoke.mjs` substitutes Firebase, Maps, geocoding, and all backend requests. It never writes to the real database. It uses the already available bundled Playwright package rather than adding a project dependency.
+Run the tests from a fresh copy with:
 
-PowerShell on this workstation:
-
-```powershell
-$env:GREENMILE_NODE_PACKAGES = 'C:\Users\Mahir(User)\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
+```sh
+npm install
+npx playwright install chromium
 npm run test:smoke
 ```
 
-If Node is absent from `PATH`, invoke the bundled Node executable at `C:\Users\Mahir(User)\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe` with `tests/frontend-smoke.mjs`. The runner defaults to installed Chrome; set `GREENMILE_BROWSER` for another Chromium executable. Other workstations must supply their own existing Playwright directory and browser. Port 4178 must be free. Screenshots and results go to ignored `test-artifacts/`.
-
-See `../FRONTEND_PHASE_REPORT.md` for verification evidence and remaining live checks. Real simulator batches require elapsed time; use ten cycles first on a fresh demo battery when showcasing the AI path.
+`tests/frontend-smoke.mjs` replaces Firebase, Maps, geocoding and all backend requests with mocks, so it needs no keys or `.env` file and never writes to the real database. It prints one line per check and the total at the end. To use a browser that is already installed, set `GREENMILE_BROWSER` to its executable and skip the second command. Port 4178 must be free. Screenshots and results go to the ignored `test-artifacts/` folder.

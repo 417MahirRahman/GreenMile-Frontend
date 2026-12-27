@@ -2,13 +2,9 @@
 // No test imports real Firebase configuration or sends requests to the backend.
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { chromium } from "playwright";
 import { createServer } from "vite";
 
-const runtime = process.env.GREENMILE_NODE_PACKAGES;
-if (!runtime) throw new Error("Set GREENMILE_NODE_PACKAGES to the bundled Node packages directory (see FRONTEND_PHASE_REPORT.md).");
-const { chromium } = await import(pathToFileURL(resolve(runtime, "playwright/index.mjs")));
 const authMock = `
 const listeners = new Set();
 export const auth = { currentUser: null };
@@ -43,7 +39,7 @@ const server = await createServer({
   }],
 });
 await server.listen();
-const browser = await chromium.launch({ executablePath: process.env.GREENMILE_BROWSER || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
+const browser = await chromium.launch({ executablePath: process.env.GREENMILE_BROWSER || undefined, headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
 const failures = [];
